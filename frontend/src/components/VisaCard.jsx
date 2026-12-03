@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowUpRight, Clock3 } from "lucide-react";
 import { formatMoney } from "../lib/api";
 
-export default function VisaCard({ visa }) {
+export default function VisaCard({ visa, locale = "" }) {
   const total = visa.fees.visaFee + visa.fees.serviceFee + visa.fees.taxes;
+  const href = `${locale ? `/${locale}` : ""}/visa/${visa.slug}`;
   return (
     <article className="group overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-card">
-      <Link href={`/visa/${visa.slug}`} className="block">
+      <Link href={href} className="block">
         <div className="relative h-48 overflow-hidden bg-slate-100">
           <img
             src={visa.image}

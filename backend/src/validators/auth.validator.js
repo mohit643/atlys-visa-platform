@@ -11,7 +11,8 @@ export const registerSchema = request(z.object({
   email,
   password,
   phone: z.string().trim().max(32).optional(),
-  nationality: z.string().trim().length(2).or(z.string().trim().length(3)).optional()
+  nationality: z.string().trim().length(2).or(z.string().trim().length(3)).optional(),
+  locale: z.enum(["en", "ar"]).optional()
 }).strict());
 
 export const loginSchema = request(z.object({
@@ -22,7 +23,8 @@ export const loginSchema = request(z.object({
 export const profileSchema = request(z.object({
   name: z.string().trim().min(1).max(120).optional(),
   phone: z.string().trim().max(32).optional(),
-  nationality: z.string().trim().min(2).max(3).optional()
+  nationality: z.string().trim().min(2).max(3).optional(),
+  locale: z.enum(["en", "ar"]).optional()
 }).strict().refine((value) => Object.keys(value).length > 0, "Provide at least one profile field"));
 
 export const createAgentSchema = request(z.object({

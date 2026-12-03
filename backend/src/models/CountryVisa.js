@@ -15,6 +15,8 @@ const countryVisaSchema = new mongoose.Schema({
   processingHours: { type: Number, required: true, min: 1 },
   validityDays: { type: Number, required: true, min: 1, default: 90 },
   maxStayDays: { type: Number, required: true, min: 1, default: 30 },
+  rulesSourceUrl: { type: String, trim: true, maxlength: 2048 },
+  rulesLastVerifiedAt: { type: Date },
   requiredDocs: [{ type: String, required: true, trim: true }],
   faqs: [{
     question: { type: String, required: true, trim: true },

@@ -38,7 +38,7 @@ export const listApplications = asyncHandler(async (req, res) => {
 export const verifyDocument = asyncHandler(async (req, res) => {
   const application = await Application.findById(req.validated.params.id);
   if (!application) throw new ApiError(404, "Application not found");
-  if (!["PAID", "ACTION_REQUIRED"].includes(application.status)) {
+  if (!["PAID", "IN_REVIEW", "ACTION_REQUIRED"].includes(application.status)) {
     throw new ApiError(409, "Application is not in document review");
   }
   const document = application.documents.id(req.validated.body.documentId);
@@ -70,16 +70,22 @@ export const updateApplicationStatus = asyncHandler(async (req, res) => {
   if (!application) throw new ApiError(404, "Application not found");
   const { status, approvedVisaPdfUrl } = req.validated.body;
   const transitions = {
-    PAID: ["EMBASSY_SUBMITTED", "REJECTED"],
-    EMBASSY_SUBMITTED: ["APPROVED", "REJECTED"]
+    PAID: ["IN_REVIEW", "READY_TO_SUBMIT", "SUBMITTED", "PROCESSING", "EMBASSY_SUBMITTED", "REFUSED", "REJECTED", "CANCELLED"],
+    IN_REVIEW: ["READY_TO_SUBMIT", "ACTION_REQUIRED", "REFUSED", "REJECTED", "CANCELLED"],
+    READY_TO_SUBMIT: ["SUBMITTED", "ACTION_REQUIRED", "CANCELLED"],
+    SUBMITTED: ["PROCESSING", "ACTION_REQUIRED", "REFUSED", "REJECTED"],
+    PROCESSING: ["APPROVED", "REFUSED", "REJECTED", "ACTION_REQUIRED"],
+    EMBASSY_SUBMITTED: ["PROCESSING", "APPROVED", "REFUSED", "REJECTED", "ACTION_REQUIRED"],
+    APPROVED: ["DELIVERED"],
+    ACTION_REQUIRED: ["IN_REVIEW", "READY_TO_SUBMIT", "CANCELLED"]
   };
   if (!transitions[application.status]?.includes(status)) {
     throw new ApiError(409, `Cannot transition application from ${application.status} to ${status}`);
   }
-  if (status === "EMBASSY_SUBMITTED" && application.documents.some((document) => document.status !== "VERIFIED")) {
+  if (["SUBMITTED", "EMBASSY_SUBMITTED"].includes(status) && application.documents.some((document) => document.status !== "VERIFIED")) {
     throw new ApiError(409, "All application documents must be verified before embassy submission");
   }
-  if (status === "EMBASSY_SUBMITTED") {
+  if (["SUBMITTED", "EMBASSY_SUBMITTED"].includes(status)) {
     const visa = await CountryVisa.findById(application.countryVisaId).select("requiredDocs");
     const travelers = application.coTravelers.length + 1;
     const hasRequiredDocs = visa?.requiredDocs.every((requiredType) => {

@@ -43,14 +43,14 @@ function respondWithTokens(res, user, tokens, statusCode = 200) {
   res.cookie("refreshToken", tokens.refreshToken, cookieOptions());
   res.status(statusCode).json(new ApiResponse(statusCode, {
     accessToken: tokens.accessToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role }
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, locale: user.locale || "en" }
   }));
 }
 
 export const register = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, nationality } = req.validated.body;
+  const { name, email, password, phone, nationality, locale } = req.validated.body;
   const passwordHash = await bcrypt.hash(password, 12);
-  const user = await User.create({ name, email, password: passwordHash, phone, nationality, role: "USER" });
+  const user = await User.create({ name, email, password: passwordHash, phone, nationality, locale, role: "USER" });
   const tokens = createTokens(user.id, user.role);
   user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
   await user.save();
@@ -103,7 +103,7 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const me = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id).select("name email phone nationality role createdAt");
+  const user = await User.findById(req.user.id).select("name email phone nationality locale role createdAt");
   if (!user) throw new ApiError(404, "User not found");
   res.json(new ApiResponse(200, user));
 });
@@ -112,7 +112,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
   const user = await User.findByIdAndUpdate(req.user.id, req.validated.body, {
     new: true,
     runValidators: true,
-    select: "name email phone nationality role"
+    select: "name email phone nationality locale role"
   });
   if (!user) throw new ApiError(404, "User not found");
   res.json(new ApiResponse(200, user, "Profile updated"));

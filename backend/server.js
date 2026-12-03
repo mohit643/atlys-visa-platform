@@ -15,6 +15,13 @@ import aiRoutes from "./src/routes/ai.routes.js";
 import applicationRoutes from "./src/routes/application.routes.js";
 import paymentRoutes from "./src/routes/payment.routes.js";
 import adminRoutes from "./src/routes/admin.routes.js";
+import countryRoutes from "./src/routes/country.routes.js";
+import quoteRoutes from "./src/routes/quote.routes.js";
+import assistantRoutes from "./src/routes/assistant.routes.js";
+import toolRoutes from "./src/routes/tool.routes.js";
+import recoveryRoutes from "./src/routes/recovery.routes.js";
+import supportRoutes from "./src/routes/support.routes.js";
+import { travellerRouter, documentVaultRouter, privacyRouter } from "./src/routes/account.routes.js";
 import { globalLimiter } from "./src/middlewares/rateLimiter.middleware.js";
 import { notFound, errorHandler } from "./src/middlewares/error.middleware.js";
 
@@ -44,7 +51,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Assistant-Session-Token"]
 }));
 app.use(express.json({
   limit: "1mb",
@@ -66,6 +73,15 @@ api.use("/ai", aiRoutes);
 api.use("/applications", applicationRoutes);
 api.use("/payments", paymentRoutes);
 api.use("/admin", adminRoutes);
+api.use("/countries", countryRoutes);
+api.use("/quotes", quoteRoutes);
+api.use("/assistant", assistantRoutes);
+api.use("/tools", toolRoutes);
+api.use("/recovery", recoveryRoutes);
+api.use("/travellers", travellerRouter);
+api.use("/documents", documentVaultRouter);
+api.use("/privacy", privacyRouter);
+api.use("/support", supportRoutes);
 app.use("/api/v1", api);
 app.use(notFound);
 app.use(errorHandler);

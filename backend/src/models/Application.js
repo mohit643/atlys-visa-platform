@@ -39,7 +39,11 @@ const applicationSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["DRAFT", "PAID", "ACTION_REQUIRED", "EMBASSY_SUBMITTED", "APPROVED", "REJECTED", "REFUND_REQUESTED", "REFUNDED"],
+    enum: [
+      "DRAFT", "AWAITING_PAYMENT", "PAID", "IN_REVIEW", "READY_TO_SUBMIT", "SUBMITTED",
+      "PROCESSING", "EMBASSY_SUBMITTED", "APPROVED", "REFUSED", "DELIVERED", "ACTION_REQUIRED",
+      "CANCELLED", "REJECTED", "REFUND_REQUESTED", "REFUNDED"
+    ],
     default: "DRAFT",
     index: true
   },

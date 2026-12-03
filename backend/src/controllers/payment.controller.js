@@ -131,7 +131,7 @@ export const claimRefund = asyncHandler(async (req, res) => {
   if (!application.promisedDeliveryDate || Date.now() <= application.promisedDeliveryDate.getTime()) {
     throw new ApiError(409, "The promised delivery date has not passed");
   }
-  if (application.status === "APPROVED" || ["REFUND_REQUESTED", "REFUNDED"].includes(application.status)) {
+  if (["APPROVED", "DELIVERED"].includes(application.status) || ["REFUND_REQUESTED", "REFUNDED"].includes(application.status)) {
     throw new ApiError(409, "This application is not eligible for a refund claim");
   }
   const transaction = await Transaction.findOne({ applicationId: application._id, status: "SUCCESS" });

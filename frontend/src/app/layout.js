@@ -1,15 +1,13 @@
 import "./globals.css";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
 import { AuthProvider } from "../context/AuthContext";
 
 export const metadata = {
   title: {
-    default: "Wayfare — Visas, made wonderfully simple",
-    template: "%s | Wayfare"
+    default: "TripPermit — Travel, without the paperwork",
+    template: "%s | TripPermit"
   },
-  description: "Apply for travel visas online with AI-powered document checks, clear timelines and friendly expert support.",
-  applicationName: "Wayfare",
+  description: "Plan your trip and apply for travel permits with clear requirements, document checks and expert support.",
+  applicationName: "TripPermit",
   keywords: ["online visa application", "travel visa", "visa document check", "e-visa"],
   openGraph: {
     title: "Wayfare — Visas, made wonderfully simple",
@@ -20,12 +18,10 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <body>
         <AuthProvider>
-          <Navbar />
-          <main className="min-h-[65vh]">{children}</main>
-          <Footer />
+          {children}
         </AuthProvider>
       </body>
     </html>
