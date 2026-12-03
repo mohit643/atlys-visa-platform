@@ -1,10 +1,11 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-if (!process.env.GEMINI_API_KEY) {
-  throw new Error("GEMINI_API_KEY is required");
-}
+const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+const placeholderKey = !apiKey || /(?:demo|dummy|placeholder|example|your[_ -]?key|replace[_ -]?me)/i.test(apiKey);
 
-const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-export const gemini = client.getGenerativeModel({
-  model: process.env.GEMINI_MODEL || "gemini-2.5-flash"
-});
+export const geminiConfigured = !placeholderKey;
+export const gemini = geminiConfigured
+  ? new GoogleGenerativeAI(apiKey).getGenerativeModel({
+    model: process.env.GEMINI_MODEL || "gemini-2.5-flash"
+  })
+  : null;

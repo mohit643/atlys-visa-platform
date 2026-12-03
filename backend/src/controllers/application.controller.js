@@ -5,6 +5,7 @@ import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { createSignedDocumentUrl } from "../utils/signedUrl.js";
+import { calculateLineItems } from "../services/pricing.service.js";
 
 function assertApplicationAccess(application, user) {
   if (!application) throw new ApiError(404, "Application not found");
@@ -37,19 +38,13 @@ async function prepareDocuments(userId, documents, travelerCount) {
 
 function calculateFee(visa, travelerCount) {
   if (!visa) throw new ApiError(404, "Visa configuration not found");
-  const perTravelerCents = ["visaFee", "serviceFee", "taxes"]
-    .map((key) => Math.round(visa.fees[key] * 100))
-    .reduce((sum, value) => sum + value, 0);
-  const totalCents = perTravelerCents * travelerCount;
-  if (!Number.isSafeInteger(totalCents) || totalCents < 1) {
-    throw new ApiError(400, "Visa fee configuration is invalid");
-  }
+  const lineItems = calculateLineItems(visa, travelerCount);
   return {
-    visaFee: Math.round(visa.fees.visaFee * 100) * travelerCount / 100,
-    serviceFee: Math.round(visa.fees.serviceFee * 100) * travelerCount / 100,
-    taxes: Math.round(visa.fees.taxes * 100) * travelerCount / 100,
-    total: totalCents / 100,
-    currency: visa.fees.currency
+    visaFee: lineItems.visaFee,
+    serviceFee: lineItems.serviceFee,
+    taxes: lineItems.vatAmount,
+    total: lineItems.total,
+    currency: lineItems.currency
   };
 }
 

@@ -4,19 +4,25 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        ink: "#14233b",
-        muted: "#66758d",
+        ink: "#10211F",
+        muted: "#4A5B59",
+        line: "#DCE5E3",
+        canvas: "#F4F7F6",
+        surface: "#FFFFFF",
         brand: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          500: "#3478f6",
-          600: "#2463eb",
-          700: "#1d4ed8"
-        }
+          50: "#E8F2F1",
+          100: "#D1E4E2",
+          500: "#0B4F4A",
+          600: "#0B4F4A",
+          700: "#083E3A"
+        },
+        accent: "#F2A93B"
       },
+      borderRadius: { card: "16px", button: "10px" },
+      fontFamily: { sans: ["Inter", "Cairo", "IBM Plex Sans Arabic", "ui-sans-serif", "system-ui"] },
       boxShadow: {
-        card: "0 12px 36px rgba(20, 35, 59, .08)",
-        float: "0 18px 54px rgba(30, 64, 175, .14)"
+        card: "0 12px 36px rgba(16, 33, 31, .07)",
+        float: "0 18px 54px rgba(11, 79, 74, .14)"
       }
     }
   },

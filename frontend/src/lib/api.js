@@ -173,7 +173,9 @@ export function normalizeVisa(visa) {
       currency: fees.currency || "INR"
     },
     requiredDocs: visa.requiredDocs || [],
-    faqs: visa.faqs || []
+    faqs: visa.faqs || [],
+    rulesSourceUrl: visa.rulesSourceUrl || "",
+    rulesLastVerifiedAt: visa.rulesLastVerifiedAt || null
   };
 }
 
@@ -241,6 +243,12 @@ export function normalizeApplication(application, applicantName = "") {
     countrySlug,
     flag: visual.flag || "🌍",
     fee: Number(fee.total ?? application.fee ?? 0),
+    feeDetails: typeof application.fee === "object" ? {
+      visaFee: Number(fee.visaFee || 0),
+      serviceFee: Number(fee.serviceFee || 0),
+      taxes: Number(fee.taxes || 0),
+      currency: fee.currency || application.currency || "INR"
+    } : null,
     currency: fee.currency || application.currency || "INR",
     travelers: coTravelers.length + 1,
     travelDates: {
@@ -354,7 +362,7 @@ export async function payApplication(applicationId) {
       key: order.keyId,
       amount: order.amount,
       currency: order.currency,
-      name: "Wayfare",
+      name: "TripPermit",
       description: "Visa application processing",
       order_id: order.orderId,
       handler: async (payment) => {
@@ -425,8 +433,210 @@ export async function saveVisa(visa) {
     maxStayDays: Number(visa.maxStayDays),
     requiredDocs: visa.requiredDocs || [],
     faqs: visa.faqs || [],
+    ...(visa.rulesSourceUrl ? { rulesSourceUrl: visa.rulesSourceUrl } : {}),
+    ...(visa.rulesLastVerifiedAt ? { rulesLastVerifiedAt: visa.rulesLastVerifiedAt } : {}),
     isActive: visa.isActive !== false
   };
   const route = visa.id ? `/admin/visas/${encodeURIComponent(visa.id)}` : "/admin/visas";
   return apiRequest(route, { method: visa.id ? "PUT" : "POST", body });
+}
+
+export async function getCountries() {
+  return apiRequest("/countries", { skipAuth: true });
+}
+
+export async function createQuote(quote) {
+  return apiRequest("/quotes", { method: "POST", body: quote });
+}
+
+function normalizeSavedTraveller(traveller) {
+  return {
+    ...traveller,
+    id: String(traveller._id || traveller.id || ""),
+    name: [traveller.firstName, traveller.lastName].filter(Boolean).join(" ")
+  };
+}
+
+export async function getSavedTravellers() {
+  const travellers = await apiRequest("/travellers");
+  return (Array.isArray(travellers) ? travellers : []).map(normalizeSavedTraveller);
+}
+
+export async function saveTraveller(traveller) {
+  await apiRequest("/travellers", {
+    method: "POST",
+    body: {
+      firstName: traveller.firstName,
+      lastName: traveller.lastName,
+      passportNumber: traveller.passportNumber,
+      dob: traveller.dob,
+      expiryDate: traveller.expiryDate,
+      nationality: traveller.nationality,
+      guardianConsent: Boolean(traveller.guardianConsent)
+    }
+  });
+  return getSavedTravellers();
+}
+
+export async function getDocumentVault() {
+  const documents = await apiRequest("/documents");
+  return Array.isArray(documents) ? documents : [];
+}
+
+export async function createPrivacyRequest(requestType, consentGiven) {
+  return apiRequest("/privacy/requests", {
+    method: "POST",
+    body: { requestType, consentGiven }
+  });
+}
+
+export async function getSupportAvailability() {
+  return apiRequest("/support/availability", { skipAuth: true });
+}
+
+export async function createSupportTicket({ channel = "CHAT", subject, message, consentGiven = false, applicationId }) {
+  return apiRequest("/support/tickets", {
+    method: "POST",
+    body: { channel, subject, message, consentGiven, ...(applicationId ? { applicationId } : {}) }
+  });
+}
+
+export async function requestSupportContact({ channel, contact, consentGiven }) {
+  const normalizedChannel = channel === "WhatsApp" ? "WHATSAPP" : channel === "Call" ? "CALL" : null;
+  if (!normalizedChannel) throw new Error("Choose a supported contact option.");
+  if (!consentGiven) throw new Error("Consent is required before sharing contact details.");
+  if (typeof contact !== "string" || !contact.trim()) throw new Error("Enter your contact detail.");
+  return createSupportTicket({
+    channel: normalizedChannel,
+    subject: `${channel} contact request`,
+    message: `Please contact me using this number: ${contact.trim()}`,
+    consentGiven
+  });
+}
+
+export async function saveApplicationDraftData(applicationId, draft) {
+  if (typeof window === "undefined") throw new Error("Application draft details are only available in a browser.");
+  const key = `trippermit-draft-${applicationId}`;
+  let existing = {};
+  try {
+    existing = JSON.parse(window.localStorage.getItem(key) || "{}");
+  } catch {
+    existing = {};
+  }
+  const next = { ...existing, ...draft };
+  window.localStorage.setItem(key, JSON.stringify(next));
+  return next;
+}
+
+export async function getApplicationDraftData(applicationId) {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(window.localStorage.getItem(`trippermit-draft-${applicationId}`) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+let assistantSession = null;
+
+async function createAssistantSession(profile) {
+  const data = await apiRequest("/assistant/sessions", {
+    method: "POST",
+    body: { tripProfile: profile }
+  });
+  assistantSession = { id: data.sessionId, token: data.sessionToken || null };
+  return assistantSession;
+}
+
+export async function requestAssistant({ message, profile = {}, handover = false }) {
+  const tripProfile = {
+    passport: profile.passport,
+    residence: profile.residence,
+    destination: profile.destination,
+    purpose: profile.purpose,
+    travellers: Number(profile.travellers || 1),
+    ...(profile.travelDate ? { travelDates: { arrival: profile.travelDate } } : {})
+  };
+  if (!assistantSession) await createAssistantSession(tripProfile);
+  const send = () => apiRequest(`/assistant/sessions/${encodeURIComponent(assistantSession.id)}/messages`, {
+    method: "POST",
+    headers: assistantSession.token ? { "X-Assistant-Session-Token": assistantSession.token } : {},
+    body: { message, tripProfile, handover }
+  });
+  let response;
+  try {
+    response = await send();
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    assistantSession = null;
+    await createAssistantSession(tripProfile);
+    response = await send();
+  }
+  return {
+    ...response,
+    answer: response.message?.content || "",
+    handover: response.status === "HANDED_OVER"
+  };
+}
+
+export async function runPublicTool(tool, input = {}) {
+  if (tool === "photo") {
+    if (!input.file) throw new Error("Choose a JPG or PNG photo.");
+    const formData = new FormData();
+    formData.append("file", input.file);
+    const result = await apiRequest("/tools/photo", { method: "POST", body: formData, skipAuth: true });
+    return {
+      ...result,
+      message: result.compliance?.issues?.length
+        ? result.compliance.issues.join(" ")
+        : result.compliance?.compliant
+          ? "The photo looks suitable for a manual requirements review."
+          : "Automated photo analysis is unavailable; manual review is recommended."
+    };
+  }
+  if (tool === "document") {
+    const result = await apiRequest("/tools/requirements", {
+      method: "POST",
+      body: { destinationSlug: input.destinationSlug, documents: input.documents || [] },
+      skipAuth: true
+    });
+    return { ...result, message: result.missingDocuments.length
+      ? `Documents to prepare: ${result.missingDocuments.join(", ")}`
+      : "The listed required documents are present in your checklist." };
+  }
+  if (tool === "eligibility") {
+    const result = await apiRequest("/tools/precheck", {
+      method: "POST",
+      body: input,
+      skipAuth: true
+    });
+    return {
+      ...result,
+      message: `${result.preparationStatus.replaceAll("_", " ")}. ${result.missingDocuments.length ? `Still to prepare: ${result.missingDocuments.join(", ")}.` : "Review the destination requirements before you travel."}`
+    };
+  }
+  throw new Error("Choose one of the available tools.");
+}
+
+export async function analyzeRecovery({ destination, text, file }) {
+  let documentPublicId;
+  if (file) {
+    const uploaded = await uploadDocument(file);
+    documentPublicId = uploaded.publicId;
+  }
+  const result = await apiRequest("/recovery", {
+    method: "POST",
+    body: {
+      destinationCountry: destination,
+      refusalText: text,
+      ...(documentPublicId ? { documentPublicId } : {})
+    }
+  });
+  return {
+    ...result,
+    reason: result.aiAnalysis?.quotedReasons?.join("\n") || "No specific quoted reason could be extracted. Review the original refusal letter.",
+    suggestions: result.aiAnalysis?.suggestedFixes || [],
+    disclaimer: result.aiAnalysis?.disclaimer || "",
+    guaranteed: false
+  };
 }

@@ -3,7 +3,11 @@ import { z } from "zod";
 const empty = z.object({}).strict();
 const request = (body, params = empty, query = empty) => z.object({ body, params, query }).strict();
 const id = z.string().regex(/^[a-f\d]{24}$/i);
-const statuses = ["DRAFT", "PAID", "ACTION_REQUIRED", "EMBASSY_SUBMITTED", "APPROVED", "REJECTED", "REFUND_REQUESTED", "REFUNDED"];
+const statuses = [
+  "DRAFT", "AWAITING_PAYMENT", "PAID", "IN_REVIEW", "READY_TO_SUBMIT", "SUBMITTED", "PROCESSING",
+  "EMBASSY_SUBMITTED", "APPROVED", "REFUSED", "DELIVERED", "ACTION_REQUIRED", "CANCELLED",
+  "REJECTED", "REFUND_REQUESTED", "REFUNDED"
+];
 
 export const applicationQueueSchema = request(empty, empty, z.object({
   status: z.enum(statuses).optional()
@@ -17,7 +21,10 @@ export const verifyDocumentSchema = request(z.object({
   message: "A rejection reason is required"
 }), z.object({ id }).strict());
 export const updateApplicationStatusSchema = request(z.object({
-  status: z.enum(["EMBASSY_SUBMITTED", "APPROVED", "REJECTED"]),
+  status: z.enum([
+    "IN_REVIEW", "READY_TO_SUBMIT", "SUBMITTED", "PROCESSING", "EMBASSY_SUBMITTED",
+    "APPROVED", "REFUSED", "DELIVERED", "ACTION_REQUIRED", "CANCELLED", "REJECTED"
+  ]),
   approvedVisaPdfUrl: z.string().url().max(2048).refine((value) => {
     try {
       return new URL(value).protocol === "https:";

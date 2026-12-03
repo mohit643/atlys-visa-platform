@@ -14,6 +14,17 @@ export const uploadDocument = multer({
   }
 }).single("file");
 
+export const uploadPublicPhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, callback) {
+    if (!["image/jpeg", "image/png"].includes(file.mimetype)) {
+      return callback(new ApiError(415, "Only JPG and PNG photos are allowed"));
+    }
+    callback(null, true);
+  }
+}).single("file");
+
 export function verifyFileSignature(file) {
   const bytes = file?.buffer;
   if (!bytes || bytes.length < 4) throw new ApiError(400, "Uploaded file is empty or invalid");
